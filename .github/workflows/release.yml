@@ -49,7 +49,9 @@ jobs:
           TOKEN: ${{ secrets.PUB_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.v.outputs.tag }}
         run: |
-          if [ -n "$(git ls-remote --tags origin "refs/tags/$TAG")" ]; then
+          # Not piped: a failed ls-remote must stop the job, not look like "no tag".
+          found=$(git ls-remote --tags origin "refs/tags/$TAG")
+          if [ -n "$found" ]; then
             echo "Tag $TAG already exists - skipping."
             echo "created=false" >> "$GITHUB_OUTPUT"
             exit 0

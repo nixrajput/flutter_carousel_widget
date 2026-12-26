@@ -7,10 +7,12 @@ updates:
       interval: quarterly
     cooldown:
       default-days: 7
+    open-pull-requests-limit: 2
     commit-message:
       prefix: chore(deps)
     groups:
       actions:
+        patterns: ["*"]
         update-types: [minor, patch]
       actions-security:
         applies-to: security-updates
@@ -23,10 +25,12 @@ updates:
       interval: monthly
     cooldown:
       default-days: 7
+    open-pull-requests-limit: 2
     commit-message:
       prefix: chore(deps)
     groups:
       pub:
+        patterns: ["*"]
         update-types: [minor, patch]
       pub-security:
         applies-to: security-updates
@@ -37,10 +41,12 @@ updates:
       interval: monthly
     cooldown:
       default-days: 7
+    open-pull-requests-limit: 2
     commit-message:
       prefix: chore(deps)
     groups:
       gradle:
+        patterns: ["*"]
         update-types: [minor, patch]
       gradle-security:
         applies-to: security-updates
