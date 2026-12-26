@@ -1,6 +1,6 @@
 # AI Agent Guidelines
 
-Last updated: 2026-11-24
+Last updated: 2026-12-26
 
 ---
 
@@ -46,8 +46,8 @@ test/
 
 ### Conventions
 
-- Conventional Commits, imperative subject `<=` 50 chars, no trailing period, no `Co-Authored-By` or `Generated with` trailers.
-- Every PR that changes anything users receive bumps `pubspec.yaml` and adds a matching `CHANGELOG.md` entry. CI gate `version bumped` enforces both, and without the entry `dart pub publish --dry-run` fails, which stops the release workflow before it publishes.
+- Conventional Commits, imperative subject `<=` 50 chars, no trailing period, no `Co-Authored-By` or `Generated with` trailers. `.gitmessage` holds the format.
+- Every PR that changes anything users receive bumps `pubspec.yaml` and adds a matching `CHANGELOG.md` entry. CI gate `version bumped` enforces both, and without the entry `dart pub publish --dry-run` fails, which stops the release workflow before it publishes. The gate skips Dependabot PRs. Such a merge releases nothing until a later PR bumps the version.
 - The PR title becomes the squash commit message.
 - `master` is protected: PR required, squash-only merges.
 - The README documents **shipped features only** - no roadmap, no plans. Every Dart block in it, except the `// 3.x` one showing the old API (which cannot compile), must also be in `test/readme_snippets.dart`, verbatim, or `readme_test.dart` fails. Link repository files by absolute GitHub URL, because pub.dev drops relative links. `readme_test.dart` checks this.
@@ -66,6 +66,7 @@ test/
 - **Attach and detach notify the controller after the frame.** The tree is locked or building when they happen.
 - **`lib/` never imports Material.** `test/architecture_test.dart` fails if it does.
 - **Colours round-trip through `Paint` as floats.** Compare a painted colour as 8-bit ARGB (`toARGB32()`), as `RecordingCanvas` does, or `0x66FFFFFF` never matches.
+- **`.github/workflows/actions.lock` is generated.** If you add, remove or change a `uses:` line, run `gh actions-lock --no-narrow` and commit both files. Without `--no-narrow`, the tool replaces the SHA pins with tags. Without a matching entry, GitHub rejects the workflow. Install the tool with `gh extension install github/gh-actions-lock`. Dependabot updates the lockfile in its own PRs. `.fvmrc` holds the exact Flutter version, and Dependabot does not update it.
 
 ---
 

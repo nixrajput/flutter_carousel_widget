@@ -20,10 +20,16 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+  queue: max # merges close together must all release
+
 jobs:
   release:
     name: Tag and release
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: write # create the GitHub Release with GITHUB_TOKEN
     steps:
@@ -43,7 +49,7 @@ jobs:
           TOKEN: ${{ secrets.PUB_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.v.outputs.tag }}
         run: |
-          if git ls-remote --tags origin "refs/tags/$TAG" | grep -q .; then
+          if [ -n "$(git ls-remote --tags origin "refs/tags/$TAG")" ]; then
             echo "Tag $TAG already exists - skipping."
             echo "created=false" >> "$GITHUB_OUTPUT"
             exit 0
