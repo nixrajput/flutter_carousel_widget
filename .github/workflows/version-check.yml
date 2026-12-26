@@ -7,7 +7,7 @@ name: Version Check
 # a version that was never released must remain releasable. This prevents a
 # non-incremental publish (which pub.dev rejects) while still allowing the
 # current master version to ship if it hasn't been released yet.
-# A PR that changes only .github/, the .fvmrc pin or the agent guides
+# A PR that changes only .github/, .fvmrc, .gitmessage or the agent guides
 # (AGENTS.md, CLAUDE.md, .claude/) ships nothing to pub.dev, so it needs no
 # bump. The job still passes, so the required check reports.
 on:
@@ -18,10 +18,17 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: version-check-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   version-bumped:
     name: version bumped
+    # Dependabot cannot raise the version. A skipped job counts as passed.
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,7 +42,7 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           changed=$(git diff --name-only --no-renames "$BASE...$HEAD")
-          if grep -vqE '^(\.github/|\.claude/|\.fvmrc$|AGENTS\.md$|CLAUDE\.md$)' <<< "$changed"; then
+          if grep -vqE '^(\.github/|\.claude/|\.fvmrc$|\.gitmessage$|AGENTS\.md$|CLAUDE\.md$)' <<< "$changed"; then
             echo "ship=true" >> "$GITHUB_OUTPUT"
           else
             echo "Only .github/, pin files and agent guides changed - nothing ships, no bump needed ✓"
