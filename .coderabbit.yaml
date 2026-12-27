@@ -1,3 +1,6 @@
+# Everything that is not set here comes from the CodeRabbit web settings.
+inheritance: true
+
 # The example's icons and launch images are binaries rendered from
 # assets/logo.svg, so there is nothing to review. Everything else, generated
 # platform code included, stays in review.

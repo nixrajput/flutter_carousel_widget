@@ -4,7 +4,7 @@ Thanks for your interest in contributing. flutter_carousel_widget is a carousel 
 
 ## Code of Conduct
 
-Please review and adhere to our [Code of Conduct](CODE_OF_CONDUCT.md). We expect all contributors to be respectful, considerate, and inclusive when interacting with the project and its community.
+Please review and adhere to our [Code of Conduct](https://github.com/nixrajput/.github/blob/main/CODE_OF_CONDUCT.md). We expect all contributors to be respectful, considerate, and inclusive when interacting with the project and its community.
 
 ## Getting set up
 
@@ -31,14 +31,14 @@ flutter test
 flutter pub publish --dry-run
 ```
 
-CI also holds line coverage at 100% (`scripts/coverage.sh 100`), repeats analyze and test on Flutter 3.47.0, the floor, and builds the example app for Android, iOS, macOS, Windows, Linux, web and WebAssembly.
+CI also holds line coverage at 100% (`scripts/coverage.sh 100`), repeats analyze and test on Flutter 3.47.0, the floor, and builds the example app for Android, iOS, macOS, Windows, Linux, web and WebAssembly. A PR skips these builds when the files they use already passed, for example after a commit that changes only the README.
 
 ## Workflow
 
 1. **Fork and branch.** Branch off `master` with a descriptive name (`feat/cube-perspective`, `fix/expandable-height`).
 2. **Write the test first.** Every feature and bugfix lands with a test. Bugs get a test that reproduces them before the fix.
 3. **Keep the diff surgical.** Every changed line should trace to the change you are making. No drive-by refactors, no speculative abstractions.
-4. **Bump the version.** `pubspec.yaml` must move in every PR, with a matching `CHANGELOG.md` entry - CI enforces both (`version bumped`). Patch for fixes, minor for features.
+4. **Bump the version.** `pubspec.yaml` must move in every PR that changes the published package, with a matching `CHANGELOG.md` entry - CI enforces both (`version bumped`). Patch for fixes, minor for features.
 5. **Update the docs.** If behaviour a user can see changes, the README changes in the same PR, and every Dart block in it must also be in `test/readme_snippets.dart`.
 6. **Open the PR.** Fill in the template. The PR title becomes the squash commit message on merge, so write it in Conventional Commit form (`feat: add a cube effect`) and keep it under ~50 characters.
 
