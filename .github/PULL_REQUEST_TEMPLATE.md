@@ -29,7 +29,7 @@ Closes #<!-- issue number -->
 - [ ] `flutter test` - all tests pass
 - [ ] `(cd example && flutter test)` - layout tests pass
 - [ ] `flutter pub publish --dry-run` - no warnings
-- [ ] `pubspec.yaml` version bumped (required to merge)
+- [ ] `pubspec.yaml` version bumped, if the change reaches users of the package (the check `version bumped` tells you)
 - [ ] `CHANGELOG.md` has an entry for that version (`flutter pub publish --dry-run` fails without one, so the release workflow stops)
 - [ ] Docs updated where applicable (README, dartdoc comments)
 - [ ] Checked under RTL, `reverse`, the vertical axis and a screen reader where the change can reach them

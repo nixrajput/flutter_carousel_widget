@@ -1,6 +1,6 @@
 # AI Agent Guidelines
 
-Last updated: 2026-12-26
+Last updated: 2026-12-27
 
 ---
 
@@ -42,7 +42,7 @@ test/
 
 ### The checks
 
-`dart format --output=none --set-exit-if-changed .`, `flutter analyze`, `flutter test`, `(cd example && flutter test)`, `flutter pub publish --dry-run`. CI's `build` job runs the first four plus a 100% coverage gate (`flutter test --coverage`, then `scripts/coverage.sh 100`). The `floor` job analyzes and tests on Flutter 3.47.0. `.githooks/pre-push` runs them too (`git config core.hooksPath .githooks`). On every PR to `master`, `example.yml` builds the example app for Android, iOS, macOS, Windows, Linux and web (JS and Wasm). The example's native icons come from `example/assets/icon` via `cd example && dart run flutter_launcher_icons`.
+`dart format --output=none --set-exit-if-changed .`, `flutter analyze`, `flutter test`, `(cd example && flutter test)`, `flutter pub publish --dry-run`. CI's `build` job runs the first four plus a 100% coverage gate (`flutter test --coverage`, then `scripts/coverage.sh 100`). The `floor` job analyzes and tests on Flutter 3.47.0. `.githooks/pre-push` runs them too (`git config core.hooksPath .githooks`). On every PR to `master`, `example.yml` builds the example app for Android, iOS, macOS, Windows, Linux and web (JS and Wasm). If the same files already passed, the PR skips these builds. A push to `master` never skips them. The job `example` is the gate for all seven builds. The example's native icons come from `example/assets/icon` via `cd example && dart run flutter_launcher_icons`.
 
 ### Conventions
 
@@ -67,6 +67,7 @@ test/
 - **`lib/` never imports Material.** `test/architecture_test.dart` fails if it does.
 - **Colours round-trip through `Paint` as floats.** Compare a painted colour as 8-bit ARGB (`toARGB32()`), as `RecordingCanvas` does, or `0x66FFFFFF` never matches.
 - **`.github/workflows/actions.lock` is generated.** If you add, remove or change a `uses:` line, run `gh actions-lock --no-narrow` and commit both files. Without `--no-narrow`, the tool replaces the SHA pins with tags. Without a matching entry, GitHub rejects the workflow. Install the tool with `gh extension install github/gh-actions-lock`. Dependabot updates the lockfile in its own PRs. `.fvmrc` holds the exact Flutter version, and Dependabot does not update it.
+- **`example.yml` has a list of files that cannot change a build.** Every other path counts as code. Add a path to that list only if no example build reads it. `LICENSE` is not on the list, because Flutter puts it into the app. A passed build is remembered until GitHub drops its cache entry. To force a new build on a PR, delete the entry `example-passed-...` with `gh cache delete`.
 
 ---
 
