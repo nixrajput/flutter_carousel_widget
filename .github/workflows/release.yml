@@ -1,17 +1,14 @@
 name: Release
 
-# On push to the default branch (a merged PR): if the pubspec version isn't yet
-# tagged, push the tag v<version> and create a GitHub Release. The tag then
-# triggers publish.yml, which publishes to pub.dev FROM A TAG REF (pub.dev's
-# automated publishing only allows the 'tag' refType, not 'branch').
+# A merge to master releases the version in pubspec.yaml, if it has no tag yet:
+#   1. Create the tag v<version>.
+#   2. Start publish.yml on that tag. It publishes to pub.dev.
+#   3. Create the GitHub Release.
+# GitHub starts no workflow for a tag that GITHUB_TOKEN creates, but it always
+# allows workflow_dispatch. So step 2 needs no stored token.
 #
-# The tag is PUSHED VIA GIT using PUB_RELEASE_TOKEN, because a tag pushed with
-# the default GITHUB_TOKEN does NOT trigger other workflows - the PAT-attributed
-# push is what makes publish.yml fire. The GitHub Release itself is created with
-# the default GITHUB_TOKEN (reliable release perms in-workflow), so the PAT only
-# needs `contents: write` for the git push, not access to the releases API.
-# If PUB_RELEASE_TOKEN is unset, the tag is pushed with the default token (still
-# tagged + released, but publish.yml won't auto-fire - push the tag manually).
+# If a step fails, run this workflow by hand on master, or re-run the failed job.
+# Both do only what is missing: the tag, the publish or the GitHub Release.
 on:
   push:
     branches: ["master"]
@@ -28,44 +25,91 @@ concurrency:
 jobs:
   release:
     name: Tag and release
+    if: github.ref == 'refs/heads/master' # a run by hand can pick another branch
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      contents: write # create the GitHub Release with GITHUB_TOKEN
+      contents: write # create the tag and the GitHub Release
+      actions: write # start publish.yml
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
       - name: Read version
         id: v
         run: |
+          package=$(grep -E '^name:' pubspec.yaml | head -1 | awk '{print $2}' | tr -d '\r')
           version=$(grep -E '^version:' pubspec.yaml | head -1 | awk '{print $2}' | tr -d '\r')
-          echo "tag=v$version" >> "$GITHUB_OUTPUT"
-      - name: Push tag (triggers pub.dev publish)
-        id: tag
-        env:
-          # A PAT push is what lets publish.yml trigger; GITHUB_TOKEN falls back.
-          TOKEN: ${{ secrets.PUB_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
-          TAG: ${{ steps.v.outputs.tag }}
-        run: |
-          # Not piped: a failed ls-remote must stop the job, not look like "no tag".
-          found=$(git ls-remote --tags origin "refs/tags/$TAG")
-          if [ -n "$found" ]; then
-            echo "Tag $TAG already exists - skipping."
-            echo "created=false" >> "$GITHUB_OUTPUT"
-            exit 0
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.+-]+)?$ ]]; then
+            echo "::error::The version in pubspec.yaml must be x.y.z, but it is '$version'."
+            exit 1
           fi
-          git tag "$TAG" "${{ github.sha }}"
-          # Push over an authenticated URL built from the token; no persisted creds.
-          git push "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}.git" "$TAG"
-          echo "created=true" >> "$GITHUB_OUTPUT"
-          echo "Pushed $TAG ✓ (publish.yml will publish to pub.dev)"
-      - name: Create GitHub Release
-        if: steps.tag.outputs.created == 'true'
+          {
+            echo "package=$package"
+            echo "version=$version"
+            echo "tag=v$version"
+          } >> "$GITHUB_OUTPUT"
+      - name: Create the tag
+        id: tag
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.v.outputs.tag }}
         run: |
+          # Not piped: a failed ls-remote must stop the job, not look like "no tag".
+          found=$(git ls-remote --tags origin "refs/tags/$TAG")
+          if [ -z "$found" ]; then
+            # This call only creates. It fails if the tag exists, so it can never move a tag.
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" --silent
+            echo "state=created" >> "$GITHUB_OUTPUT"
+            echo "Created $TAG on $GITHUB_SHA."
+          elif [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_RUN_ATTEMPT" = 1 ]; then
+            echo "Tag $TAG exists. Nothing to release."
+          else
+            # A person started this run, so an earlier one may have stopped after the tag.
+            echo "state=exists" >> "$GITHUB_OUTPUT"
+            echo "Tag $TAG exists. The next steps do what is missing."
+          fi
+      - name: Look for the version on pub.dev
+        id: pubdev
+        if: steps.tag.outputs.state == 'exists'
+        env:
+          PACKAGE: ${{ steps.v.outputs.package }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          # curl prints 000 if it gets no answer, so that case ends in the error below.
+          status=$(curl -sS --max-time 30 -o /dev/null -w '%{http_code}' \
+            "https://pub.dev/api/packages/$PACKAGE/versions/$VERSION" || true)
+          case "$status" in
+            200) echo "pub.dev has $PACKAGE $VERSION. Nothing to publish." ;;
+            404)
+              echo "missing=true" >> "$GITHUB_OUTPUT"
+              echo "pub.dev does not have $PACKAGE $VERSION."
+              ;;
+            *)
+              echo "::error::pub.dev did not say if it has $PACKAGE $VERSION (HTTP status $status). Run this workflow again later."
+              exit 1
+              ;;
+          esac
+      - name: Start publish.yml on the tag
+        if: steps.tag.outputs.state == 'created' || steps.pubdev.outputs.missing == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.v.outputs.tag }}
+        run: |
+          if ! gh workflow run publish.yml --ref "$TAG"; then
+            echo "::error::Tag $TAG exists, but publish.yml did not start. Run this workflow again by hand."
+            exit 1
+          fi
+          echo "Started publish.yml on $TAG."
+      - name: Create GitHub Release
+        if: steps.tag.outputs.state != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.v.outputs.tag }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "The GitHub Release $TAG exists."
+            exit 0
+          fi
           gh release create "$TAG" --title "$TAG" --generate-notes
           echo "Released $TAG ✓"
